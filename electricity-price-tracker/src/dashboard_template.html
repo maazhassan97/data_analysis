@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electricity Price Tracker</title>
+<meta name="description" content="When is electricity cheapest in Europe, and how much can a business save by shifting its usage?">
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--card:#fff;--ink:#191919;--muted:#666;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.1);--s1:#257de0;--s2:#f47230;--nodata:#e9e9e9;--good:#006c10}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--card:#191919;--ink:#efefef;--muted:#9c9c9c;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.1);--s1:#338ced;--s2:#e76624;--nodata:#2b2b2b;--good:#53c556}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1160px;margin:0 auto;padding:32px 20px 48px}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:17px;margin:0 0 2px}
+p{margin:0}.muted{color:var(--muted)}.small{font-size:13px}
+.controls{display:flex;gap:16px;flex-wrap:wrap;align-items:end;margin:22px 0 16px}
+label{display:block;font-size:13px;color:var(--muted)}
+select,input[type=number]{display:block;margin-top:4px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;min-height:42px}
+#country{min-width:230px;font-weight:600}
+input[type=range]{display:block;width:190px;margin:4px 0 0;min-height:42px;accent-color:var(--s1)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;min-width:0}
+.wide{grid-column:1/-1}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.value{font-size:27px;font-weight:650;line-height:1.25;letter-spacing:-.01em}
+.good{color:var(--good)}
+svg{display:block;width:100%;height:auto;margin-top:10px}
+svg text{fill:var(--muted);font-size:12px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--muted)}
+.key{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.key.box{width:11px;height:11px}
+.ramp{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
+.ramp i{width:140px;height:9px;border-radius:3px}
+.land{stroke:var(--card);stroke-width:.8}.land.on{cursor:pointer}.land.on:hover,.land.on:focus{opacity:.8;outline:none}
+.land.picked{stroke:var(--ink);stroke-width:2.4}
+.mark:hover,.cell:hover{opacity:.75}
+.scroll{overflow:auto;max-height:430px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);font-size:13px;color:var(--muted);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+td button{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:var(--axis);text-underline-offset:3px}
+td button:focus-visible{outline:2px solid var(--s1);border-radius:3px}
+tr.picked td{font-weight:650}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:7px 10px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.16);opacity:0;z-index:9;max-width:240px}
+#tip b{font-size:15px}
+.results{display:flex;gap:36px;flex-wrap:wrap;margin:18px 0 4px}
+footer{margin-top:24px;color:var(--muted);font-size:13px}a{color:inherit}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.value{font-size:22px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Electricity Price Tracker</h1>
+  <p class="muted">When is electricity cheapest in Europe, and how much can a business save by shifting its usage?</p>
+  <div class="controls"><label>Country<select id="country"></select></label><p class="muted small" id="scope"></p></div>
+  <section class="tiles" id="tiles"></section>
+  <section class="grid">
+    <div class="card">
+      <h2>Where the time of day matters most</h2>
+      <p class="muted small">Price gap between the dearest and cheapest hour. Select a country.</p>
+      <svg id="map" viewBox="0 20 960 950" role="group" aria-label="Map of Europe coloured by price gap"></svg>
+      <div class="ramp" id="mapRamp"></div>
+    </div>
+    <div class="card">
+      <h2 id="forecastTitle"></h2>
+      <p class="muted small" id="forecastNote"></p>
+      <div class="legend"><span><i class="key" style="background:var(--s1)"></i>Published price</span><span><i class="key" style="background:var(--s2)"></i>Forecast</span></div>
+      <svg id="forecast" viewBox="0 0 540 250" role="img" aria-label="Published prices for two days and the forecast for the next day"></svg>
+      <h2 style="margin-top:22px">Average price by hour</h2>
+      <p class="muted small">Local time, EUR per MWh, last 12 complete months</p>
+      <svg id="profile" viewBox="0 0 540 220" role="img" aria-label="Average price by hour of the day"></svg>
+    </div>
+    <div class="card wide">
+      <h2>Price by month and hour</h2>
+      <p class="muted small">Average EUR per MWh, local time</p>
+      <svg id="heat" role="img" aria-label="Average price for each month and hour"></svg>
+      <div class="ramp" id="heatRamp"></div>
+    </div>
+    <div class="card wide">
+      <h2>Savings calculator</h2>
+      <p class="muted small">Part of the work moves to the cheapest hours of the same working day. The rest stays where it is, and power never goes above 1.5 times the normal peak.</p>
+      <div class="controls" style="margin:14px 0 0">
+        <label>Use per working day (MWh)<input id="use" type="number" min="0.1" step="0.1" value="10" style="width:150px"></label>
+        <label>Work starts<select id="from"></select></label>
+        <label>Work ends<select id="to"></select></label>
+        <label><span id="flexLabel"></span><input id="flex" type="range" min="0" max="60" step="5" value="30"></label>
+      </div>
+      <div class="results" id="results" aria-live="polite"></div>
+      <div class="legend"><span><i class="key box" style="background:var(--s1)"></i>Normal use</span><span><i class="key box" style="background:var(--s2)"></i>After shifting, average day</span></div>
+      <svg id="shift" viewBox="0 0 1100 240" role="img" aria-label="Electricity use by hour before and after shifting"></svg>
+    </div>
+    <div class="card wide">
+      <h2>All countries</h2>
+      <p class="muted small">Average prices in EUR per MWh, sorted by gap</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="All countries table"><table id="table"></table></div>
+    </div>
+  </section>
+  <footer>
+    <p>Data: <a href="https://ember-energy.org/?p=3426">Ember</a>, European wholesale day-ahead prices, CC BY 4.0. Map: Natural Earth.</p>
+    <p>These are wholesale prices. Network fees, taxes and supplier margins are not included, so a real bill changes by a smaller percentage.</p>
+  </footer>
+</main>
+<div id="tip" role="status"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id);
+const byName=new Map(D.countries.map(c=>[c.name,c])),byIso=new Map(D.countries.map(c=>[c.iso3,c]));
+const hh=h=>String(h).padStart(2,'0')+':00',f0=new Intl.NumberFormat('en-GB',{maximumFractionDigits:0}),f1=new Intl.NumberFormat('en-GB',{minimumFractionDigits:1,maximumFractionDigits:1});
+const day=(s,o={weekday:'long',day:'numeric',month:'long'})=>new Date(s+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',...o});
+const dark=matchMedia('(prefers-color-scheme:dark)');
+const RAMP=['#cce3fd','#9dc8f7','#6aabf1','#338ced','#2370cd','#1757ac','#0e3d7e'];
+const ramp=()=>dark.matches?[...RAMP].reverse():RAMP;
+function color(t){const r=ramp(),x=Math.max(0,Math.min(1,t))*(r.length-1),i=Math.min(r.length-2,Math.floor(x)),k=x-i,p=(s,j)=>parseInt(s.slice(j,j+2),16);
+  return 'rgb('+[1,3,5].map(j=>Math.round(p(r[i],j)*(1-k)+p(r[i+1],j)*k)).join()+')'}
+function el(parent,tag,attrs={},text){const n=document.createElementNS(parent.namespaceURI,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);if(text!=null)n.textContent=text;parent.append(n);return n}
+const tip=$('tip');
+function showTip(e,value,label){tip.replaceChildren();[].concat(value).forEach(v=>{const b=document.createElement('b');b.textContent=v;const d=document.createElement('div');d.append(b);tip.append(d)});const d=document.createElement('div');d.className='muted';d.textContent=label;tip.append(d);
+  const r=tip.getBoundingClientRect(),b=e.target.getBoundingClientRect(),x=e.clientX||b.x+b.width/2,y=e.clientY||b.y;
+  tip.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x+14))+'px';tip.style.top=Math.max(8,y-r.height-12)+'px';tip.style.opacity=1}
+const hideTip=()=>tip.style.opacity=0;
+function hover(n,value,label){n.addEventListener('pointermove',e=>showTip(e,value,label));n.addEventListener('focus',e=>showTip(e,value,label));n.addEventListener('pointerleave',hideTip);n.addEventListener('blur',hideTip)}
+function ticks(lo,hi,n=4){const raw=(hi-lo)/n||1,m=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].map(k=>k*m).find(k=>k>=raw),out=[];for(let v=Math.floor(lo/s)*s;v<hi+s*.999;v+=s)out.push(+v.toFixed(6));return out}
+function axes(svg,W,H,m,lo,hi){const t=ticks(lo,hi),a=t[0],b=t[t.length-1],y=v=>m.t+(b-v)/(b-a)*(H-m.t-m.b);t.forEach(v=>{el(svg,'line',{x1:m.l,x2:W-m.r,y1:y(v),y2:y(v),stroke:v===0?'var(--axis)':'var(--grid)'});el(svg,'text',{x:m.l-8,y:y(v)+4,'text-anchor':'end'},f1.format(v).replace(/\.0$/,''))});return y}
+function bar(svg,x,w,y0,y1,fill){const top=Math.min(y0,y1),h=Math.abs(y0-y1),r=Math.min(4,w/2,h),up=y1<=y0;
+  const d=up?`M${x},${y0}V${top+r}Q${x},${top} ${x+r},${top}H${x+w-r}Q${x+w},${top} ${x+w},${top+r}V${y0}Z`:`M${x},${y0}V${y1-r}Q${x},${y1} ${x+r},${y1}H${x+w-r}Q${x+w},${y1} ${x+w},${y1-r}V${y0}Z`;
+  return el(svg,'path',{d,fill,class:'mark'})}
+function rampKey(node,lo,hi){node.replaceChildren();const a=document.createElement('span'),i=document.createElement('i'),b=document.createElement('span');a.textContent=lo;b.textContent=hi;i.style.background='linear-gradient(90deg,'+ramp().join()+')';node.append(a,i,b)}
+
+let current;
+const maxGap=Math.ceil(Math.max(...D.countries.map(c=>c.gap))/10)*10;
+function drawMap(){const s=$('map');s.replaceChildren();let picked;
+  D.map.countries.forEach(g=>{const c=byIso.get(g.iso3),d=g.rings.map(r=>'M'+r.map(p=>p.join()).join('L')+'Z').join('');
+    const n=el(s,'path',{d,class:'land'+(c?' on':''),fill:c?color(c.gap/maxGap):'var(--nodata)'});
+    if(c){n.setAttribute('tabindex',0);n.setAttribute('role','button');n.setAttribute('aria-label',`${c.name}, gap ${f0.format(c.gap)} EUR per MWh`);hover(n,f0.format(c.gap)+' EUR/MWh',c.name);n.onclick=()=>pick(c.name);n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(c.name)}};if(c===current)picked=n}
+    else hover(n,'No data',g.name)});
+  if(picked){picked.classList.add('picked');s.append(picked)}
+  rampKey($('mapRamp'),'0',maxGap+' EUR/MWh')}
+function drawTiles(){const c=current,t=$('tiles');t.replaceChildren();
+  [['Cheapest hour',hh(c.cheapest[0]),f0.format(c.cheapest[1])+' EUR/MWh on average'],['Dearest hour',hh(c.dearest[0]),f0.format(c.dearest[1])+' EUR/MWh on average'],['Gap',f0.format(c.gap)+' EUR/MWh','that is '+f1.format(c.gap/10)+' cents per kWh'],['Hours below zero',f0.format(c.negativeHours),'in the last 12 complete months']]
+  .forEach(r=>{const d=el(t,'div',{class:'card'});el(d,'p',{class:'muted small'},r[0]);el(d,'p',{class:'value'},r[1]);el(d,'p',{class:'muted small'},r[2])})}
+function drawForecast(){const c=current,s=$('forecast'),W=540,H=250,m={l:42,r:10,t:10,b:26};s.replaceChildren();
+  $('forecastTitle').textContent='Forecast for '+day(c.forecastDay);
+  const order=c.forecast.map((v,h)=>[v,h]).sort((a,b)=>a[0]-b[0]).slice(0,4).map(x=>x[1]).sort((a,b)=>a-b);
+  $('forecastNote').textContent=`Cheapest hours expected: ${order.map(hh).join(', ')}. Typical error in tests: ${f0.format(c.forecastError)} EUR/MWh.`;
+  const n0=c.recent.length,all=[...c.recent,...c.forecast],v=all.filter(x=>x!=null),y=axes(s,W,H,m,Math.min(0,...v),Math.max(...v)),x=i=>m.l+i/(all.length-1)*(W-m.l-m.r);
+  const path=(a,b)=>{let d='',pen=false;for(let i=a;i<b;i++){if(all[i]==null){pen=false;continue}d+=(pen?'L':'M')+x(i).toFixed(1)+','+y(all[i]).toFixed(1);pen=true}return d};
+  [...c.recentDays,c.forecastDay].forEach((d,i)=>el(s,'text',{x:x(i*24+11.5),y:H-6,'text-anchor':'middle'},day(d,{weekday:'short',day:'numeric',month:'short'})));
+  el(s,'path',{d:path(n0-1,all.length),fill:'none',stroke:'var(--s2)','stroke-width':2,'stroke-linejoin':'round'});
+  el(s,'path',{d:path(0,n0),fill:'none',stroke:'var(--s1)','stroke-width':2,'stroke-linejoin':'round'});
+  const line=el(s,'line',{y1:m.t,y2:H-m.b,stroke:'var(--axis)',opacity:0}),hit=el(s,'rect',{x:m.l,y:0,width:W-m.l-m.r,height:H,fill:'transparent'}),days=[...c.recentDays,c.forecastDay];
+  hit.addEventListener('pointermove',e=>{const b=s.getBoundingClientRect(),i=Math.max(0,Math.min(all.length-1,Math.round(((e.clientX-b.x)*W/b.width-m.l)/(W-m.l-m.r)*(all.length-1))));line.setAttribute('x1',x(i));line.setAttribute('x2',x(i));line.setAttribute('opacity',1);showTip(e,all[i]==null?'No price':f0.format(all[i])+' EUR/MWh',`${i<n0?'Published':'Forecast'}, ${day(days[Math.floor(i/24)],{weekday:'short',day:'numeric',month:'short'})} ${hh(i%24)}`)});
+  hit.addEventListener('pointerleave',()=>{hideTip();line.setAttribute('opacity',0)})}
+function hourLabels(s,x,y,step=3){for(let h=0;h<24;h+=step)el(s,'text',{x:x(h),y,'text-anchor':'middle'},hh(h))}
+function drawProfile(){const c=current,s=$('profile'),W=540,H=220,m={l:42,r:10,t:16,b:26};s.replaceChildren();const y=axes(s,W,H,m,Math.min(0,...c.profile),Math.max(...c.profile)),w=(W-m.l-m.r)/24;
+  c.profile.forEach((v,h)=>{hover(bar(s,m.l+h*w+1,w-2,y(0),y(v),'var(--s1)'),f0.format(v)+' EUR/MWh',hh(h));if(h===c.cheapest[0]||h===c.dearest[0])el(s,'text',{x:m.l+(h+.5)*w,y:y(Math.max(0,v))-5,'text-anchor':'middle',style:'fill:var(--ink)'},f0.format(v))});hourLabels(s,h=>m.l+(h+.5)*w,H-6)}
+function drawHeat(){const c=current,s=$('heat'),narrow=innerWidth<820,W=narrow?560:1100,ch=narrow?20:22,l=54,w=(W-l)/24,H=12*ch+24;s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.replaceChildren();
+  const v=c.months.flat().filter(x=>x!=null),lo=Math.min(0,...v),hi=Math.max(...v);
+  c.months.forEach((r,i)=>{el(s,'text',{x:l-8,y:i*ch+ch/2+4,'text-anchor':'end'},D.months[i]);r.forEach((p,h)=>{const n=el(s,'rect',{x:l+h*w+1,y:i*ch+1,width:w-2,height:ch-2,rx:2,class:'cell',fill:p==null?'var(--nodata)':color((p-lo)/(hi-lo))});hover(n,p==null?'No data':f0.format(p)+' EUR/MWh',`${D.months[i]}, ${hh(h)}`)})});
+  hourLabels(s,h=>l+(h+.5)*w,H-6,narrow?4:2);rampKey($('heatRamp'),f0.format(lo),f0.format(hi)+' EUR/MWh')}
+
+/* The same calculation as shifted_use() in src/analysis.py */
+function plan(prices,use,flex){const total=use.reduce((a,b)=>a+b,0),cap=D.maxPowerFactor*Math.max(...use),out=use.map(u=>u*(1-flex));let left=total*flex;
+  for(const h of prices.map((p,i)=>[p,i]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[1])){const add=Math.min(left,cap-out[h]);out[h]+=add;left-=add;if(left<=1e-12)break}return out}
+function calculate(c,mwh,from,to,flex){const n=to-from,use=Array.from({length:24},(_,h)=>h>=from&&h<to?mwh/n:0),first=new Date(D.start+'T12:00:00Z').getUTCDay();
+  const timetable=c.lastYear&&plan(c.lastYear,use,flex),cost=(p,u)=>p.reduce((a,v,h)=>a+v*u[h],0),r={before:0,daily:0,fixed:c.lastYear?0:null,use,after:Array(24).fill(0),days:0};
+  for(let d=0;d<D.days;d++){const wd=(first+d)%7;if(wd===0||wd===6)continue;const p=c.prices.slice(d*24,d*24+24);if(p.includes(null))continue;const q=p.map(v=>v/10),u=plan(q,use,flex);r.days++;r.before+=cost(q,use);r.daily+=cost(q,u);if(timetable)r.fixed+=cost(q,timetable);u.forEach((v,h)=>r.after[h]+=v)}
+  r.after=r.after.map(v=>v/r.days);return r}
+function drawCalculator(){const mwh=Math.max(0,+$('use').value||0),from=+$('from').value,to=+$('to').value,flex=+$('flex').value/100;$('flexLabel').textContent=`Work that can move: ${$('flex').value}%`;
+  const r=calculate(current,mwh,from,to,flex),box=$('results');box.replaceChildren();const pc=v=>r.before>0?f1.format(100*v/r.before)+'% of cost':'';
+  [['Energy cost per year',f0.format(r.before)+' EUR',r.days+' working days'],['Saving with a new plan each day',f0.format(r.before-r.daily)+' EUR',pc(r.before-r.daily),1],['Saving with the same hours every day',r.fixed==null?'Not available':f0.format(r.before-r.fixed)+' EUR',r.fixed==null?'no prices for the year before':pc(r.before-r.fixed)+', hours chosen from last year']]
+  .forEach(a=>{const d=el(box,'div');el(d,'p',{class:'muted small'},a[0]);el(d,'p',{class:'value'+(a[3]?' good':'')},a[1]);el(d,'p',{class:'muted small'},a[2])});
+  const narrow=innerWidth<820,s=$('shift'),W=narrow?560:1100,H=240,m={l:46,r:6,t:22,b:26};s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.replaceChildren();el(s,'text',{x:0,y:11},'MWh per hour');
+  const y=axes(s,W,H,m,0,Math.max(.01,...r.use,...r.after)),w=(W-m.l-m.r)/24;
+  for(let h=0;h<24;h++){const b=(w-4)/2,x=m.l+h*w;[[r.use[h],'var(--s1)',x+1],[r.after[h],'var(--s2)',x+3+b]].forEach(k=>{if(k[0]>0)bar(s,k[2],b,y(0),y(k[0]),k[1])});
+    hover(el(s,'rect',{x,y:m.t,width:w,height:H-m.t-m.b,fill:'transparent'}),['Normal: '+r.use[h].toFixed(2)+' MWh','Shifted: '+r.after[h].toFixed(2)+' MWh'],hh(h))}
+  hourLabels(s,h=>m.l+(h+.5)*w,H-6,narrow?4:2)}
+function drawTable(){const t=$('table');t.replaceChildren();const hr=el(el(t,'thead'),'tr');['Country','Cheapest hour','Price','Dearest hour','Price','Gap','Hours below zero'].forEach(h=>el(hr,'th',{scope:'col'},h));const b=el(t,'tbody');
+  [...D.countries].sort((a,b)=>b.gap-a.gap).forEach(c=>{const r=el(b,'tr',c===current?{class:'picked'}:{}),k=el(el(r,'td'),'button',{type:'button'},c.name);k.onclick=()=>pick(c.name);[hh(c.cheapest[0]),f1.format(c.cheapest[1]),hh(c.dearest[0]),f1.format(c.dearest[1]),f1.format(c.gap),f0.format(c.negativeHours)].forEach(v=>el(r,'td',{},v))})}
+function draw(){$('scope').textContent=`Averages cover ${D.period}. ${current.name} has prices up to ${day(current.recentDays.at(-1),{day:'numeric',month:'long',year:'numeric'})}.`;drawMap();drawTiles();drawForecast();drawProfile();drawHeat();drawCalculator();drawTable()}
+function pick(name){current=byName.get(name);$('country').value=name;try{history.replaceState(null,'','#'+encodeURIComponent(name))}catch{}draw()}
+
+D.countries.forEach(c=>$('country').add(new Option(c.name,c.name)));
+for(let h=0;h<24;h++)$('from').add(new Option(hh(h),h));for(let h=1;h<=24;h++)$('to').add(new Option(hh(h),h));$('from').value=8;$('to').value=18;
+$('country').onchange=e=>pick(e.target.value);['use','flex'].forEach(i=>$(i).oninput=drawCalculator);
+$('from').onchange=()=>{if(+$('to').value<=+$('from').value)$('to').value=+$('from').value+1;drawCalculator()};$('to').onchange=()=>{if(+$('to').value<=+$('from').value)$('from').value=+$('to').value-1;drawCalculator()};
+dark.addEventListener('change',draw);let wide=innerWidth;addEventListener('resize',()=>{if((wide<820)!==(innerWidth<820)){drawHeat();drawCalculator()}wide=innerWidth});
+let wanted;try{wanted=decodeURIComponent(location.hash.slice(1))}catch{}
+pick(byName.has(wanted)?wanted:'Germany');
+</script>
+</body>
+</html>

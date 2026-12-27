@@ -1,0 +1,8 @@
+# Downloaded or rebuilt by run.py
+data/
+
+# Local drafts
+old/
+
+.ipynb_checkpoints/
+__pycache__/
