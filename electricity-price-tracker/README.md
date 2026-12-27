@@ -4,7 +4,9 @@
 
 This project turns 3 million hourly prices from 34 European countries into a clean database, a savings estimate, a price forecast and an interactive dashboard.
 
-![Dashboard](images/dashboard.png)
+**[Open the live dashboard](https://maazhassan.com/data_analysis/)**
+
+[![Dashboard](images/dashboard.png)](https://maazhassan.com/data_analysis/)
 
 ## Key findings
 
@@ -47,7 +49,7 @@ pip install -r requirements.txt
 python run.py
 ```
 
-Then open `dashboard/index.html` in a browser. Use `python run.py --refresh` to get the newest prices.
+Then open `dashboard/index.html` in a browser, or use the [live version](https://maazhassan.com/data_analysis/). Use `python run.py --refresh` to get the newest prices.
 
 ## How the savings are calculated
 
